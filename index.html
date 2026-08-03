@@ -1,0 +1,1700 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="霞浦晚霞雷达：实时查看日落时间、云量和晚霞可观赏指数。">
+  <link rel="icon" href="data:,">
+  <title>霞浦晚霞雷达</title>
+  <style>
+:root {
+  --bg: #0c101c;
+  --panel: rgba(255, 255, 255, 0.055);
+  --panel-strong: rgba(255, 255, 255, 0.09);
+  --line: rgba(255, 255, 255, 0.12);
+  --text: #f4f1ea;
+  --muted: #a9b0c2;
+  --amber: #ffb45c;
+  --coral: #ff6a4d;
+  --teal: #4fd6c6;
+  --blue: #7cb8ff;
+  --radius: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+button,
+select {
+  font: inherit;
+}
+
+.container {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(12, 16, 28, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #ff8a4d, #ff5e5b);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 18px;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(255, 106, 77, 0.35);
+}
+
+.brand h1 {
+  font-size: 17px;
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.brand p {
+  font-size: 12px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spot-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.spot-picker select {
+  appearance: none;
+  -webkit-appearance: none;
+  max-width: 168px;
+  background: #141a2c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a9b0c2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 9px 30px 9px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.spot-picker select:focus-visible,
+.icon-btn:focus-visible,
+.spot-btn:focus-visible,
+.error-banner button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.icon-btn:hover {
+  background: var(--panel-strong);
+}
+
+.icon-btn:active {
+  transform: scale(0.95);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-btn.loading svg {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hero {
+  position: relative;
+  min-height: 460px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+
+#skyCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(8, 10, 18, 0.9) 0%, rgba(8, 10, 18, 0.35) 48%, rgba(8, 10, 18, 0.06) 100%);
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 26px 18px 30px;
+}
+
+.hero-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nowline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+  color: #e8ecf5;
+}
+
+#clockTime {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#clockDate {
+  color: #d7dce6;
+}
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(79, 214, 198, 0.5);
+  color: #9df0e6;
+  background: rgba(79, 214, 198, 0.12);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+.live-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.countdown {
+  font-size: 44px;
+  line-height: 1.12;
+  font-weight: 800;
+  margin: 10px 0 8px;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.4);
+  overflow-wrap: anywhere;
+}
+
+.sunset-line {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.window-line {
+  font-size: 13px;
+  color: #ffe3c8;
+  margin-top: 6px;
+}
+
+.chips {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  background: rgba(10, 14, 24, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 6px 12px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.chip svg {
+  width: 15px;
+  height: 15px;
+  color: var(--amber);
+}
+
+.chip b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-panel {
+  flex: 0 0 196px;
+  text-align: center;
+  background: rgba(10, 14, 24, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius);
+  padding: 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.score-label {
+  font-size: 13px;
+  color: #d9dee9;
+  margin-bottom: 6px;
+}
+
+.score-ring {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  margin: 0 auto;
+}
+
+.score-ring svg {
+  width: 116px;
+  height: 116px;
+  transform: rotate(-90deg);
+}
+
+.ring-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 9;
+}
+
+.ring-fg {
+  fill: none;
+  stroke: url(#ringGrad);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 326.7;
+  stroke-dashoffset: 326.7;
+  transition: stroke-dashoffset 0.8s ease;
+}
+
+#scoreNum {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-tag {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.tag-good {
+  background: rgba(79, 214, 198, 0.16);
+  color: #9df0e6;
+  border: 1px solid rgba(79, 214, 198, 0.45);
+}
+
+.tag-mid {
+  background: rgba(255, 180, 92, 0.16);
+  color: #ffd9a8;
+  border: 1px solid rgba(255, 180, 92, 0.45);
+}
+
+.tag-low {
+  background: rgba(255, 106, 77, 0.14);
+  color: #ffb1a0;
+  border: 1px solid rgba(255, 106, 77, 0.4);
+}
+
+.band {
+  padding: 34px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.section-head h2 {
+  font-size: 20px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.section-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  gap: 10px;
+}
+
+.day-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  min-height: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.day-card.is-today {
+  border-color: rgba(255, 180, 92, 0.55);
+  background: linear-gradient(180deg, rgba(255, 180, 92, 0.13), rgba(255, 255, 255, 0.04));
+}
+
+.day-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.day-badge {
+  flex: 0 0 auto;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 180, 92, 0.15);
+  color: #ffd9a8;
+  border: 1px solid rgba(255, 180, 92, 0.35);
+}
+
+.day-weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #dbe0ea;
+}
+
+.day-weather svg {
+  width: 20px;
+  height: 20px;
+  color: var(--amber);
+}
+
+.day-times {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.day-score b {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-score span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.day-meta {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hourly-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.hour-cell {
+  flex: 0 0 62px;
+  scroll-snap-align: start;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-height: 152px;
+}
+
+.hour-cell.sunset-h {
+  background: rgba(255, 180, 92, 0.1);
+  border-color: rgba(255, 180, 92, 0.5);
+}
+
+.h-time {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.h-icon svg {
+  width: 20px;
+  height: 20px;
+  color: var(--amber);
+}
+
+.h-temp {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cloud-track {
+  width: 26px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 5px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cloud-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to top, var(--amber), var(--blue));
+  border-radius: 5px 5px 0 0;
+}
+
+.h-precip {
+  height: 12px;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.spots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.spot-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 150px;
+}
+
+.spot-card.active {
+  border-color: rgba(79, 214, 198, 0.5);
+  background: rgba(79, 214, 198, 0.07);
+}
+
+.spot-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.spot-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+  flex: 1;
+}
+
+.spot-btn {
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 7px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.spot-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.spot-btn.active {
+  background: rgba(79, 214, 198, 0.15);
+  border-color: rgba(79, 214, 198, 0.5);
+  color: #bff5ee;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  gap: 10px;
+}
+
+.guide-item {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.guide-item h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--amber);
+}
+
+.guide-item p {
+  margin: 0;
+  font-size: 13px;
+  color: #c6cdda;
+  line-height: 1.6;
+}
+
+.site-footer {
+  padding: 22px 0;
+}
+
+.site-footer p {
+  margin: 0;
+  font-size: 12px;
+  color: #7e8699;
+}
+
+.error-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  z-index: 30;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.error-banner[hidden] {
+  display: none;
+}
+
+.error-banner .inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 640px;
+  background: #3a1620;
+  border: 1px solid rgba(255, 106, 77, 0.5);
+  color: #ffc9bd;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.error-banner button {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 106, 77, 0.6);
+  background: rgba(255, 106, 77, 0.12);
+  color: #ffc9bd;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .topbar-inner {
+    min-height: 58px;
+  }
+
+  .brand p {
+    display: none;
+  }
+
+  .spot-picker > span {
+    display: none;
+  }
+
+  .spot-picker select {
+    max-width: 138px;
+    padding: 8px 28px 8px 8px;
+  }
+
+  .hero {
+    min-height: 520px;
+  }
+
+  .hero-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 22px 18px 24px;
+  }
+
+  .countdown {
+    font-size: 38px;
+  }
+
+  .score-panel {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    padding: 10px 12px;
+  }
+
+  .score-label {
+    display: none;
+  }
+
+  .score-ring {
+    width: 86px;
+    height: 86px;
+    margin: 0;
+  }
+
+  .score-ring svg {
+    width: 86px;
+    height: 86px;
+  }
+
+  #scoreNum {
+    font-size: 27px;
+  }
+
+  .score-tag {
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-badge i,
+  .icon-btn.loading svg {
+    animation: none;
+  }
+
+  .ring-fg {
+    transition: none;
+  }
+}
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">霞</span>
+        <div>
+          <h1>霞浦晚霞雷达</h1>
+          <p>日落时间 · 云量 · 可观赏指数</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label class="spot-picker">
+          <span>机位</span>
+          <select id="spotSelect" aria-label="选择观赏机位"></select>
+        </label>
+        <button id="refreshBtn" class="icon-btn" type="button" aria-label="立即刷新天气" title="立即刷新天气">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="hero">
+      <canvas id="skyCanvas" aria-hidden="true"></canvas>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <div class="container hero-content">
+        <div class="hero-main">
+          <div class="nowline">
+            <span id="clockTime">--:--</span>
+            <span id="clockDate">----</span>
+            <span class="live-badge"><i aria-hidden="true"></i>实时</span>
+          </div>
+          <div id="countdown" class="countdown">正在计算日落时间…</div>
+          <div id="sunsetLine" class="sunset-line">日落 --:-- · 日出 --:--</div>
+          <div id="windowLine" class="window-line">最佳观赏窗口加载中</div>
+          <div id="chips" class="chips"></div>
+        </div>
+        <div class="score-panel" aria-label="晚霞指数">
+          <div class="score-label">晚霞可观赏指数</div>
+          <div class="score-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#ffb45c"></stop>
+                  <stop offset="100%" stop-color="#ff6a4d"></stop>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+              <circle id="ringFg" class="ring-fg" cx="60" cy="60" r="52"></circle>
+            </svg>
+            <div id="scoreNum">--</div>
+          </div>
+          <div id="scoreLabel" class="score-tag tag-mid">加载中</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>未来 7 天晚霞展望</h2>
+          <p id="lastUpdated">数据加载中</p>
+        </div>
+        <div id="daysGrid" class="days-grid"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>逐小时云量</h2>
+          <p>日落前后 2 小时为重点窗口</p>
+        </div>
+        <div id="hourlyStrip" class="hourly-strip" aria-label="未来24小时云量和降水概率"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>霞浦看霞机位</h2>
+          <p>切换机位会重新获取当地天气</p>
+        </div>
+        <div id="spotsGrid" class="spots-grid"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>怎么看懂晚霞</h2>
+        </div>
+        <div class="guide-grid">
+          <article class="guide-item">
+            <h3>最佳天气</h3>
+            <p>西边地平线附近有 30%–70% 云量、无雨、能见度好的傍晚最容易出霞。</p>
+          </article>
+          <article class="guide-item">
+            <h3>最佳时间</h3>
+            <p>日落前 20 分钟到日落后 45 分钟。霞光最浓通常在日落后 15–30 分钟。</p>
+          </article>
+          <article class="guide-item">
+            <h3>现场判断</h3>
+            <p>日落前 1 小时看西边天空是否透光、云层是否被染亮；天黑前 10 分钟还不亮基本要收摊。</p>
+          </article>
+          <article class="guide-item">
+            <h3>安全提示</h3>
+            <p>海边注意潮汐与礁石，涨潮时不要在滩涂逗留，天黑前留好返程时间。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>数据来源 Open-Meteo · 每 5 分钟自动刷新 · 坐标为约数，指数为经验估算，请以现场天空为准</p>
+    </div>
+  </footer>
+
+  <div id="errorBanner" class="error-banner" hidden>
+    <div class="inner">
+      <span id="errorText">天气数据暂时无法获取，已切换为天文时间估算。</span>
+      <button id="retryBtn" type="button">重试</button>
+    </div>
+  </div>
+
+  <script>
+'use strict';
+
+const CONFIG = {
+  apiBase: 'https://api.open-meteo.com/v1/forecast',
+  refreshMs: 5 * 60 * 1000,
+  timezone: 'Asia/Shanghai',
+  spots: [
+    { key: 'county', name: '霞浦县城', lat: 26.8858, lon: 120.0037, note: '县城中心，出发去海边各机位都方便。' },
+    { key: 'dongbi', name: '东壁村', lat: 26.9397, lon: 120.2630, note: '经典日落机位，面向开阔海面，晚霞层次好。' },
+    { key: 'xiaohao', name: '小皓海滩', lat: 26.9197, lon: 120.2314, note: '滩涂光影反射强，日落前后色彩最丰富。' },
+    { key: 'huazhu', name: '花竹村', lat: 26.9765, lon: 120.2926, note: '山海全景机位，以日出闻名，傍晚可看海天暮色。' },
+    { key: 'shajiang', name: '沙江S湾', lat: 26.7652, lon: 120.0050, note: 'S湾竹竿与晚霞同框，适合拍水面反光。' },
+    { key: 'gaoluo', name: '高罗海滩', lat: 26.6991, lon: 120.0779, note: '开阔沙滩，落日方向遮挡少，适合散步等霞。' }
+  ]
+};
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const state = {
+  spot: CONFIG.spots[0],
+  weather: null,
+  analyses: [],
+  todaySunsetMs: null,
+  tomorrowSunriseMs: null,
+  tomorrowSunsetMs: null,
+  sunriseMs: null,
+  lastUpdated: null,
+  loading: false,
+  error: false
+};
+
+let refreshTimer = null;
+
+const formatterTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: CONFIG.timezone,
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+});
+
+const formatterDate = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: CONFIG.timezone,
+  month: 'numeric',
+  day: 'numeric',
+  weekday: 'short'
+});
+
+const formatterFullDate = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: CONFIG.timezone,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+});
+
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function parseLocalTime(str) {
+  return new Date(str + '+08:00');
+}
+
+function formatTime(ms) {
+  return formatterTime.format(new Date(ms)).replace('24:', '00:');
+}
+
+function formatDay(ms) {
+  const d = new Date(ms);
+  const local = new Date(d.getTime() + 8 * 3600000);
+  const md = `${local.getUTCMonth() + 1}/${local.getUTCDate()}`;
+  return `${WEEKDAYS[local.getUTCDay()]} ${md}`;
+}
+
+function localDateStr(offsetDays) {
+  const shifted = new Date(Date.now() + 8 * 3600000 + (offsetDays || 0) * 86400000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${shifted.getUTCFullYear()}-${p(shifted.getUTCMonth() + 1)}-${p(shifted.getUTCDate())}`;
+}
+
+function weatherName(code) {
+  const map = {
+    0: '晴',
+    1: '基本晴朗',
+    2: '局部多云',
+    3: '阴',
+    45: '雾',
+    48: '雾凇',
+    51: '小毛毛雨',
+    53: '毛毛雨',
+    55: '浓毛毛雨',
+    56: '冻毛毛雨',
+    57: '强冻毛毛雨',
+    61: '小雨',
+    63: '中雨',
+    65: '大雨',
+    66: '冻雨',
+    67: '强冻雨',
+    71: '小雪',
+    73: '中雪',
+    75: '大雪',
+    77: '雪粒',
+    80: '阵雨',
+    81: '强阵雨',
+    82: '暴雨',
+    85: '阵雪',
+    86: '强阵雪',
+    95: '雷暴',
+    96: '雷暴伴冰雹',
+    99: '强雷暴伴冰雹'
+  };
+  return map[code] || '多云';
+}
+
+function weatherScore(code) {
+  if (code <= 2) return 100;
+  if (code === 3) return 70;
+  if (code === 45 || code === 48) return 40;
+  if (code >= 51 && code <= 57) return 35;
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 15;
+  if (code >= 71 && code <= 77) return 10;
+  if (code >= 95) return 5;
+  return 60;
+}
+
+function visibilityScore(km) {
+  if (km >= 20) return 100;
+  if (km >= 10) return 88;
+  if (km >= 5) return 72;
+  if (km >= 2) return 45;
+  return 20;
+}
+
+function cloudScore(avg) {
+  const c = clamp(avg, 0, 100);
+  if (c <= 12) return 52 + c * 1.8;
+  if (c <= 45) return Math.min(100, 73 + (c - 12) * 0.9);
+  if (c <= 75) return 100 - (c - 45) * 1.7;
+  return Math.max(0, 49 - (c - 75) * 2);
+}
+
+function scoreLabel(score) {
+  if (score >= 75) return '值得等待';
+  if (score >= 60) return '有机会';
+  if (score >= 40) return '要碰运气';
+  return '不乐观';
+}
+
+function computeScore(cloudAvg, precipProb, code, visibilityKm) {
+  const cs = cloudScore(cloudAvg);
+  const ws = weatherScore(code);
+  const ps = Math.max(0, 100 - precipProb * 0.9);
+  const vs = visibilityScore(visibilityKm);
+  return Math.round(cs * 0.45 + ws * 0.2 + ps * 0.2 + vs * 0.15);
+}
+
+function analyzeDays(data) {
+  const hourly = data.hourly;
+  const times = hourly.time.map(parseLocalTime);
+  const daily = data.daily;
+  const result = [];
+
+  for (let i = 0; i < daily.time.length; i++) {
+    const sunset = parseLocalTime(daily.sunset[i]).getTime();
+    const sunrise = parseLocalTime(daily.sunrise[i]).getTime();
+    const start = sunset - 90 * 60000;
+    const end = sunset + 120 * 60000;
+    const idx = [];
+
+    for (let h = 0; h < times.length; h++) {
+      const t = times[h].getTime();
+      if (t >= start && t <= end) idx.push(h);
+    }
+
+    if (!idx.length) continue;
+
+    const cloudAvg = idx.reduce((s, h) => s + hourly.cloud_cover[h], 0) / idx.length;
+    const precipProb = Math.max(...idx.map((h) => hourly.precipitation_probability[h]));
+    const visibilityKm = Math.min(...idx.map((h) => hourly.visibility[h])) / 1000;
+    let code = hourly.weather_code[idx[0]];
+    idx.forEach((h) => {
+      if (weatherScore(hourly.weather_code[h]) < weatherScore(code)) {
+        code = hourly.weather_code[h];
+      }
+    });
+
+    result.push({
+      date: daily.time[i],
+      sunsetMs: sunset,
+      sunriseMs: sunrise,
+      cloudAvg: Math.round(cloudAvg),
+      precipProb,
+      visibilityKm: Math.round(visibilityKm * 10) / 10,
+      code,
+      score: computeScore(cloudAvg, precipProb, code, visibilityKm),
+      label: scoreLabel(computeScore(cloudAvg, precipProb, code, visibilityKm))
+    });
+  }
+
+  return result;
+}
+
+function iconFor(code) {
+  if (code === 0) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>';
+  }
+  if (code === 1 || code === 2) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.8"/><path d="M9 2.5V4M9 14v1.5M2.5 9H4M14 9h1.5M4.2 4.2l1.1 1.1M12.7 12.7l1.1 1.1M13.8 4.2l-1.1 1.1M5.3 12.7l-1.1 1.1"/><path d="M17 16.5h2.4a2.4 2.4 0 0 0 .4-4.8 4.2 4.2 0 0 0-8.1-1.4"/><path d="M16.5 20.5h-9a2.8 2.8 0 0 1-.5-5.5"/></svg>';
+  }
+  if (code === 3) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 16.5h2.4a2.4 2.4 0 0 0 .4-4.8 4.2 4.2 0 0 0-8.1-1.4"/><path d="M16.5 20.5h-9a2.8 2.8 0 0 1-.5-5.5"/><path d="M7 12a3.5 3.5 0 0 1 3.4-3.4"/></svg>';
+  }
+  if (code === 45 || code === 48) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9h16M4 13h16M4 17h16"/></svg>';
+  }
+  if (code >= 95) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 13.5h1.4a2.4 2.4 0 0 0 .4-4.8 4.2 4.2 0 0 0-8.1-1.4"/><path d="M15.5 17.5h-9a2.8 2.8 0 0 1-.5-5.5"/><path d="M12 16l-1.5 2.5H13L11.5 21"/></svg>';
+  }
+  if ((code >= 51 && code <= 57) || (code >= 61 && code <= 67) || (code >= 80 && code <= 82)) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 15.5h2.4a2.4 2.4 0 0 0 .4-4.8 4.2 4.2 0 0 0-8.1-1.4"/><path d="M16.5 19.5h-9a2.8 2.8 0 0 1-.5-5.5"/><path d="M8 20.5v2M12 20.5v2M16 20.5v2"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 16.5h2.4a2.4 2.4 0 0 0 .4-4.8 4.2 4.2 0 0 0-8.1-1.4"/><path d="M16.5 20.5h-9a2.8 2.8 0 0 1-.5-5.5"/><path d="M7 12a3.5 3.5 0 0 1 3.4-3.4"/></svg>';
+}
+
+function renderSpots() {
+  const grid = $('spotsGrid');
+  grid.innerHTML = CONFIG.spots.map((spot) => `
+    <article class="spot-card ${spot.key === state.spot.key ? 'active' : ''}">
+      <h3>${spot.name}</h3>
+      <p>${spot.note}</p>
+      <button class="spot-btn ${spot.key === state.spot.key ? 'active' : ''}" type="button" data-spot="${spot.key}">${spot.key === state.spot.key ? '当前机位' : '切换到此机位'}</button>
+    </article>
+  `).join('');
+
+  grid.querySelectorAll('.spot-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setSpot(CONFIG.spots.find((s) => s.key === btn.dataset.spot));
+    });
+  });
+}
+
+function setSpot(spot) {
+  if (!spot || spot.key === state.spot.key) return;
+  state.spot = spot;
+  try {
+    localStorage.setItem('xiapuSpot', spot.key);
+  } catch (e) { /* ignore */ }
+  $('spotSelect').value = spot.key;
+  renderSpots();
+  $('sunsetLine').textContent = `正在获取 ${spot.name} 的日落时间…`;
+  fetchWeather();
+}
+
+function renderDays() {
+  const grid = $('daysGrid');
+  const todayStr = localDateStr(0);
+  const days = state.analyses.slice(0, 7);
+
+  if (!days.length) {
+    grid.innerHTML = Array.from({ length: 7 }, () => `
+      <article class="day-card">
+        <div class="day-top"><span class="day-name">--</span></div>
+        <div class="day-weather">天气加载中</div>
+        <div class="day-times"><span>日落 --:--</span><span>日出 --:--</span></div>
+        <div class="day-score"><b>--</b><span>暂无数据</span></div>
+      </article>
+    `).join('');
+    return;
+  }
+
+  grid.innerHTML = days.map((d) => {
+    const isToday = d.date === todayStr;
+    const badge = isToday ? '<span class="day-badge">今天</span>' : '';
+    return `
+      <article class="day-card ${isToday ? 'is-today' : ''}">
+        <div class="day-top">
+          <span class="day-name">${formatDay(d.sunsetMs)}</span>
+          ${badge}
+        </div>
+        <div class="day-weather">${iconFor(d.code)}<span>${weatherName(d.code)}</span></div>
+        <div class="day-times">
+          <span>日落 ${formatTime(d.sunsetMs)}</span>
+          <span>日出 ${formatTime(d.sunriseMs)}</span>
+        </div>
+        <div class="day-score"><b>${d.score}</b><span>${d.label}</span></div>
+        <div class="day-meta">
+          <span>云 ${d.cloudAvg}%</span>
+          <span>雨 ${d.precipProb}%</span>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function renderHourly() {
+  const strip = $('hourlyStrip');
+  if (!state.weather) {
+    strip.innerHTML = '<p class="hint">天气数据加载中</p>';
+    return;
+  }
+
+  const hourly = state.weather.hourly;
+  const times = hourly.time.map(parseLocalTime);
+  const now = Date.now();
+  let start = times.findIndex((t) => t.getTime() >= now - 3600000);
+  if (start < 0) start = 0;
+  const end = Math.min(start + 25, times.length);
+  const showToday = !state.todaySunsetMs || now < state.todaySunsetMs + 2 * 3600000;
+  const sunset = showToday ? state.todaySunsetMs : state.tomorrowSunsetMs;
+
+  let html = '';
+  for (let i = start; i < end; i++) {
+    const t = times[i].getTime();
+    const nearSunset = sunset && t >= sunset - 2 * 3600000 && t <= sunset + 2 * 3600000;
+    const precip = hourly.precipitation_probability[i];
+    const cloud = hourly.cloud_cover[i];
+    html += `
+      <div class="hour-cell ${nearSunset ? 'sunset-h' : ''}" title="${weatherName(hourly.weather_code[i])}">
+        <span class="h-time">${formatTime(t)}</span>
+        <span class="h-icon">${iconFor(hourly.weather_code[i])}</span>
+        <span class="h-temp">${Math.round(hourly.temperature_2m[i])}°</span>
+        <span class="cloud-track" aria-label="云量 ${cloud}%">
+          <span class="cloud-fill" style="height:${clamp(cloud, 2, 100)}%"></span>
+        </span>
+        <span class="h-precip">${precip > 0 ? precip + '%' : ''}</span>
+      </div>
+    `;
+  }
+  strip.innerHTML = html;
+}
+
+function renderChips() {
+  const chips = $('chips');
+  const c = state.weather && state.weather.current;
+  if (!c) {
+    chips.innerHTML = '<span class="chip">等待实时天气数据</span>';
+    return;
+  }
+
+  const visKm = (c.visibility / 1000).toFixed(0);
+  const items = [
+    { label: '天气', value: weatherName(c.weather_code), icon: iconFor(c.weather_code) },
+    { label: '气温', value: `${Math.round(c.temperature_2m)}°`, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0Z"/></svg>' },
+    { label: '湿度', value: `${Math.round(c.relative_humidity_2m)}%`, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.7 12 3.5 12 3.5Z"/></svg>' },
+    { label: '云量', value: `${Math.round(c.cloud_cover)}%`, icon: iconFor(3) },
+    { label: '能见度', value: `${visKm} km`, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>' },
+    { label: '风速', value: `${Math.round(c.wind_speed_10m)} m/s`, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h11a2.6 2.6 0 1 0-2.6-2.6"/><path d="M3 12h15a2.8 2.8 0 1 1-2.8 2.8"/><path d="M3 16h8a2.2 2.2 0 1 1-2.2 2.2"/></svg>' }
+  ];
+  chips.innerHTML = items.map((it) => `
+    <span class="chip">${it.icon}<span>${it.label} <b>${it.value}</b></span></span>
+  `).join('');
+}
+
+function renderScore() {
+  const now = Date.now();
+  const showToday = !state.todaySunsetMs || now < state.todaySunsetMs + 2 * 3600000;
+  const wantedDate = localDateStr(showToday ? 0 : 1);
+  const target = state.analyses.find((d) => d.date === wantedDate) || state.analyses[0];
+  const num = $('scoreNum');
+  const fg = $('ringFg');
+  const label = $('scoreLabel');
+  const CIRC = 326.7;
+
+  if (!target) {
+    num.textContent = '--';
+    fg.style.strokeDashoffset = CIRC;
+    label.textContent = '暂无数据';
+    label.className = 'score-tag tag-mid';
+    return;
+  }
+
+  num.textContent = target.score;
+  fg.style.strokeDashoffset = CIRC * (1 - target.score / 100);
+  label.textContent = target.label;
+  label.className = `score-tag ${target.score >= 60 ? 'tag-good' : target.score >= 40 ? 'tag-mid' : 'tag-low'}`;
+}
+
+function renderTimes() {
+  const now = Date.now();
+  const showToday = !state.todaySunsetMs || now < state.todaySunsetMs + 2 * 3600000;
+  const sunset = showToday ? state.todaySunsetMs : state.tomorrowSunsetMs;
+  const sunrise = showToday ? state.sunriseMs : (state.tomorrowSunriseMs || state.sunriseMs);
+  if (!sunset) {
+    $('sunsetLine').textContent = '正在计算日落时间…';
+    $('windowLine').textContent = '';
+    return;
+  }
+  const prefix = showToday ? '' : '明日';
+  $('sunsetLine').textContent = `${prefix}日落 ${formatTime(sunset)} · 日出 ${formatTime(sunrise)}`;
+  $('windowLine').textContent = `${prefix}最佳观赏 ${formatTime(sunset - 20 * 60000)} – ${formatTime(sunset + 45 * 60000)}`;
+}
+
+function renderLastUpdated() {
+  const el = $('lastUpdated');
+  if (state.error) {
+    el.textContent = '天气数据暂不可用，显示天文时间';
+  } else if (state.lastUpdated) {
+    el.textContent = `更新于 ${formatTime(state.lastUpdated)} · 每 5 分钟自动刷新`;
+  } else {
+    el.textContent = '数据加载中';
+  }
+}
+
+function showError(show) {
+  state.error = show;
+  $('errorBanner').hidden = !show;
+  renderLastUpdated();
+}
+
+function updateClock() {
+  const now = Date.now();
+  $('clockTime').textContent = formatTime(now);
+  $('clockDate').textContent = formatDay(now);
+
+  const sunset = state.todaySunsetMs;
+  const tomorrow = state.tomorrowSunsetMs;
+  const countdown = $('countdown');
+
+  if (!sunset) {
+    countdown.textContent = '正在计算日落时间…';
+    return;
+  }
+
+  if (now < sunset) {
+    const diff = sunset - now;
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    countdown.textContent = `距日落还有 ${h} 小时 ${m} 分钟`;
+  } else if (tomorrow && now < tomorrow) {
+    countdown.textContent = `今日日落已过 · 明日 ${formatTime(tomorrow)}`;
+  } else {
+    countdown.textContent = `日落 ${formatTime(sunset)}`;
+  }
+}
+
+function getSunTimes(date) {
+  const day = new Date(date);
+  const lat = state.spot.lat;
+  const lon = state.spot.lon;
+  const rad = Math.PI / 180;
+  const N = Math.floor((day - new Date(day.getFullYear(), 0, 0)) / 86400000);
+  const lngHour = lon / 15;
+
+  function eventTime(sunrise) {
+    let t = N + ((sunrise ? 6 : 18) - lngHour) / 24;
+    const M = 0.9856 * t - 3.289;
+    let L = M + 1.916 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 282.634;
+    L = ((L % 360) + 360) % 360;
+    let RA = Math.atan(0.91764 * Math.tan(L * rad)) / rad;
+    RA = ((RA % 360) + 360) % 360;
+    RA += Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90;
+    RA /= 15;
+    const sinDec = 0.39782 * Math.sin(L * rad);
+    const cosDec = Math.cos(Math.asin(sinDec));
+    const cosH = (Math.cos(90.833 * rad) - sinDec * Math.sin(lat * rad)) / (cosDec * Math.cos(lat * rad));
+    if (cosH > 1 || cosH < -1) return null;
+    const H = (sunrise ? 360 - Math.acos(cosH) / rad : Math.acos(cosH) / rad) / 15;
+    const T = H + RA - 0.06571 * t - 6.622;
+    const UT = (((T - lngHour) % 24) + 24) % 24;
+    const base = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
+    return new Date(base + UT * 3600000);
+  }
+
+  return { sunrise: eventTime(true), sunset: eventTime(false) };
+}
+
+function setSunFromWeather(data) {
+  const daily = data.daily;
+  if (!daily || !daily.sunrise || !daily.sunset || !daily.sunrise[0]) return false;
+  state.sunriseMs = parseLocalTime(daily.sunrise[0]).getTime();
+  state.todaySunsetMs = parseLocalTime(daily.sunset[0]).getTime();
+  state.tomorrowSunriseMs = parseLocalTime(daily.sunrise[1] || daily.sunrise[0]).getTime();
+  state.tomorrowSunsetMs = parseLocalTime(daily.sunset[1] || daily.sunset[0]).getTime();
+  return true;
+}
+
+function setSunFallback() {
+  const today = getSunTimes(new Date());
+  const tomorrow = getSunTimes(new Date(Date.now() + 86400000));
+  if (today.sunset && today.sunrise && tomorrow.sunset) {
+    state.sunriseMs = today.sunrise.getTime();
+    state.todaySunsetMs = today.sunset.getTime();
+    state.tomorrowSunriseMs = tomorrow.sunrise.getTime();
+    state.tomorrowSunsetMs = tomorrow.sunset.getTime();
+    return true;
+  }
+  return false;
+}
+
+async function fetchWeather() {
+  if (state.loading) return;
+  state.loading = true;
+  $('refreshBtn').classList.add('loading');
+
+  const params = new URLSearchParams({
+    latitude: state.spot.lat,
+    longitude: state.spot.lon,
+    current: 'temperature_2m,relative_humidity_2m,is_day,weather_code,cloud_cover,visibility,wind_speed_10m',
+    hourly: 'temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,cloud_cover,visibility',
+    daily: 'sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    timezone: CONFIG.timezone,
+    forecast_days: '8'
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+
+  try {
+    const res = await fetch(`${CONFIG.apiBase}?${params}`, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    state.weather = data;
+    state.analyses = analyzeDays(data);
+    setSunFromWeather(data);
+    state.lastUpdated = Date.now();
+    showError(false);
+    renderAll();
+  } catch (err) {
+    setSunFallback();
+    showError(true);
+    renderAll();
+  } finally {
+    clearTimeout(timer);
+    state.loading = false;
+    $('refreshBtn').classList.remove('loading');
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(fetchWeather, CONFIG.refreshMs);
+  }
+}
+
+function renderAll() {
+  renderTimes();
+  renderScore();
+  renderDays();
+  renderHourly();
+  renderChips();
+  renderLastUpdated();
+  updateClock();
+  drawSky();
+}
+
+/* Sky canvas */
+const canvas = $('skyCanvas');
+const ctx = canvas.getContext('2d');
+let cssW = 0;
+let cssH = 0;
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cssW = rect.width;
+  cssH = rect.height;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixColors(a, b, t) {
+  const ca = hexToRgb(a);
+  const cb = hexToRgb(b);
+  return `rgb(${Math.round(lerp(ca[0], cb[0], t))}, ${Math.round(lerp(ca[1], cb[1], t))}, ${Math.round(lerp(ca[2], cb[2], t))})`;
+}
+
+const SKY_PHASES = [
+  { m: -360, top: '#4a87d4', bottom: '#bcdcf0' },
+  { m: -150, top: '#3f6fc0', bottom: '#ffd9a0' },
+  { m: -90, top: '#3f6fc0', bottom: '#ffb066' },
+  { m: -60, top: '#4a6ab8', bottom: '#ff8f52' },
+  { m: -30, top: '#5d5aa8', bottom: '#ff7f45' },
+  { m: 0, top: '#6a4d99', bottom: '#ff5a3c' },
+  { m: 30, top: '#4d3b84', bottom: '#e8474f' },
+  { m: 60, top: '#332c66', bottom: '#9e4a6e' },
+  { m: 120, top: '#1a1f45', bottom: '#4a3365' },
+  { m: 360, top: '#0b1024', bottom: '#182040' }
+];
+
+function skyColors(minutes) {
+  const m = clamp(minutes, -360, 360);
+  for (let i = 1; i < SKY_PHASES.length; i++) {
+    if (m <= SKY_PHASES[i].m) {
+      const a = SKY_PHASES[i - 1];
+      const b = SKY_PHASES[i];
+      const t = (m - a.m) / (b.m - a.m);
+      return { top: mixColors(a.top, b.top, t), bottom: mixColors(a.bottom, b.bottom, t) };
+    }
+  }
+  const last = SKY_PHASES[SKY_PHASES.length - 1];
+  return { top: last.top, bottom: last.bottom };
+}
+
+function cloudPuffs(x, y, s) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, 46 * s, 20 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 38 * s, y + 7 * s, 30 * s, 16 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 36 * s, y + 9 * s, 28 * s, 14 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawSky() {
+  if (!cssW || !cssH) return;
+  const minutes = state.todaySunsetMs ? (Date.now() - state.todaySunsetMs) / 60000 : -180;
+  const colors = skyColors(minutes);
+  const horizon = cssH * 0.78;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, colors.top);
+  sky.addColorStop(1, colors.bottom);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, cssW, horizon);
+
+  const glowH = Math.min(cssH * 0.42, 190);
+  const glow = ctx.createLinearGradient(0, horizon, 0, horizon - glowH);
+  glow.addColorStop(0, colors.bottom);
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, horizon - glowH, cssW, glowH);
+
+  const cloudCover = state.weather && state.weather.current ? state.weather.current.cloud_cover : 40;
+  const cloudCount = cloudCover <= 2 ? 0 : Math.max(1, Math.round(cloudCover / 13));
+  const warm = minutes > -90 && minutes < 45;
+  const night = minutes > 120;
+
+  for (let i = 0; i < cloudCount; i++) {
+    const seed = (i * 0.618) % 1;
+    const speed = 6 + (i % 4) * 4;
+    const drift = ((Date.now() / 1000 * speed) + seed * 10000) % (cssW + 320);
+    const x = drift - 160;
+    const y = cssH * 0.16 + seed * (cssH * 0.34);
+    const s = 0.7 + seed * 0.9;
+    const alpha = night ? 0.08 : warm ? 0.3 : 0.2;
+    ctx.fillStyle = warm ? `rgba(255, 214, 170, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
+    cloudPuffs(x, y, s);
+  }
+
+  const sunrise = state.sunriseMs;
+  const sunset = state.todaySunsetMs;
+  let sunX = cssW * 0.5;
+  let sunY = horizon;
+  let elevation = 0;
+  if (sunrise && sunset) {
+    const now = Date.now();
+    const progress = clamp((now - sunrise) / (sunset - sunrise), 0, 1);
+    sunX = lerp(cssW * 0.14, cssW * 0.86, progress);
+    elevation = Math.sin(progress * Math.PI);
+    sunY = horizon - elevation * cssH * 0.42;
+  }
+
+  if (minutes > -120 && minutes < 45) {
+    const glowR = 130;
+    const glowSun = ctx.createRadialGradient(sunX, Math.min(sunY, horizon - 6), 8, sunX, Math.min(sunY, horizon - 6), glowR);
+    const glowColor = warm ? '255, 140, 60' : '255, 200, 130';
+    glowSun.addColorStop(0, `rgba(${glowColor}, 0.55)`);
+    glowSun.addColorStop(1, 'rgba(255, 160, 90, 0)');
+    ctx.fillStyle = glowSun;
+    ctx.beginPath();
+    ctx.arc(sunX, Math.min(sunY, horizon - 6), glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (elevation > 0.02) {
+      ctx.fillStyle = warm ? '#ffd9a0' : '#fff3c4';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const sea = ctx.createLinearGradient(0, horizon, 0, cssH);
+  sea.addColorStop(0, mixColors(colors.bottom, '#101426', 0.45));
+  sea.addColorStop(1, '#0a0e1a');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, horizon, cssW, cssH - horizon);
+
+  if (minutes > -60 && minutes < 30) {
+    const reflect = ctx.createLinearGradient(0, horizon, 0, cssH);
+    reflect.addColorStop(0, 'rgba(255, 160, 80, 0.5)');
+    reflect.addColorStop(1, 'rgba(255, 160, 80, 0)');
+    ctx.fillStyle = reflect;
+    ctx.beginPath();
+    ctx.moveTo(sunX - 42, horizon);
+    ctx.lineTo(sunX + 42, horizon);
+    ctx.lineTo(sunX + 130, cssH);
+    ctx.lineTo(sunX - 130, cssH);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.fillStyle = 'rgba(8, 11, 20, 0.72)';
+  ctx.beginPath();
+  ctx.moveTo(0, horizon + 2);
+  for (let x = 0; x <= cssW; x += 20) {
+    const y = horizon + 2 + Math.sin(x * 0.008) * 7 + Math.sin(x * 0.02 + 2) * 5;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(cssW, cssH);
+  ctx.lineTo(0, cssH);
+  ctx.closePath();
+  ctx.fill();
+
+  if (night) {
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 70; i++) {
+      const px = (Math.sin(i * 127.1) * 43758.5) % 1;
+      const py = (Math.sin(i * 311.7) * 43758.5) % 1;
+      const a = 0.25 + ((Math.sin(i * 77.3) * 43758.5) % 1) * 0.5;
+      ctx.globalAlpha = a;
+      ctx.fillRect(Math.abs(px) * cssW, Math.abs(py) * horizon * 0.7, 1.5, 1.5);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* Boot */
+function init() {
+  try {
+    const saved = localStorage.getItem('xiapuSpot');
+    if (saved) {
+      const found = CONFIG.spots.find((s) => s.key === saved);
+      if (found) state.spot = found;
+    }
+  } catch (e) { /* ignore */ }
+
+  const select = $('spotSelect');
+  select.innerHTML = CONFIG.spots.map((s) => `<option value="${s.key}" ${s.key === state.spot.key ? 'selected' : ''}>${s.name}</option>`).join('');
+  select.addEventListener('change', () => {
+    setSpot(CONFIG.spots.find((s) => s.key === select.value));
+  });
+
+  $('refreshBtn').addEventListener('click', fetchWeather);
+  $('retryBtn').addEventListener('click', fetchWeather);
+
+  resizeCanvas();
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    drawSky();
+  });
+
+  setSunFallback();
+  renderSpots();
+  renderAll();
+  fetchWeather();
+
+  setInterval(() => {
+    updateClock();
+  }, 1000);
+
+  setInterval(() => {
+    drawSky();
+  }, 15000);
+}
+
+init();
+
+</script>
+</body>
+</html>
