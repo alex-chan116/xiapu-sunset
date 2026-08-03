@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="霞浦晚霞雷达：实时查看日落时间、云量和晚霞可观赏指数。">
+  <title>霞浦晚霞雷达</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">霞</span>
+        <div>
+          <h1>霞浦晚霞雷达</h1>
+          <p>日落时间 · 云量 · 可观赏指数</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label class="spot-picker">
+          <span>机位</span>
+          <select id="spotSelect" aria-label="选择观赏机位"></select>
+        </label>
+        <button id="refreshBtn" class="icon-btn" type="button" aria-label="立即刷新天气" title="立即刷新天气">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="hero">
+      <canvas id="skyCanvas" aria-hidden="true"></canvas>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <div class="container hero-content">
+        <div class="hero-main">
+          <div class="nowline">
+            <span id="clockTime">--:--</span>
+            <span id="clockDate">----</span>
+            <span class="live-badge"><i aria-hidden="true"></i>实时</span>
+          </div>
+          <div id="countdown" class="countdown">正在计算日落时间…</div>
+          <div id="sunsetLine" class="sunset-line">日落 --:-- · 日出 --:--</div>
+          <div id="windowLine" class="window-line">最佳观赏窗口加载中</div>
+          <div id="chips" class="chips"></div>
+        </div>
+        <div class="score-panel" aria-label="晚霞指数">
+          <div class="score-label">晚霞可观赏指数</div>
+          <div class="score-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#ffb45c"></stop>
+                  <stop offset="100%" stop-color="#ff6a4d"></stop>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+              <circle id="ringFg" class="ring-fg" cx="60" cy="60" r="52"></circle>
+            </svg>
+            <div id="scoreNum">--</div>
+          </div>
+          <div id="scoreLabel" class="score-tag tag-mid">加载中</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>未来 7 天晚霞展望</h2>
+          <p id="lastUpdated">数据加载中</p>
+        </div>
+        <div id="daysGrid" class="days-grid"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>逐小时云量</h2>
+          <p>日落前后 2 小时为重点窗口</p>
+        </div>
+        <div id="hourlyStrip" class="hourly-strip" aria-label="未来24小时云量和降水概率"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>霞浦看霞机位</h2>
+          <p>切换机位会重新获取当地天气</p>
+        </div>
+        <div id="spotsGrid" class="spots-grid"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>怎么看懂晚霞</h2>
+        </div>
+        <div class="guide-grid">
+          <article class="guide-item">
+            <h3>最佳天气</h3>
+            <p>西边地平线附近有 30%–70% 云量、无雨、能见度好的傍晚最容易出霞。</p>
+          </article>
+          <article class="guide-item">
+            <h3>最佳时间</h3>
+            <p>日落前 20 分钟到日落后 45 分钟。霞光最浓通常在日落后 15–30 分钟。</p>
+          </article>
+          <article class="guide-item">
+            <h3>现场判断</h3>
+            <p>日落前 1 小时看西边天空是否透光、云层是否被染亮；天黑前 10 分钟还不亮基本要收摊。</p>
+          </article>
+          <article class="guide-item">
+            <h3>安全提示</h3>
+            <p>海边注意潮汐与礁石，涨潮时不要在滩涂逗留，天黑前留好返程时间。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>数据来源 Open-Meteo · 每 5 分钟自动刷新 · 坐标为约数，指数为经验估算，请以现场天空为准</p>
+    </div>
+  </footer>
+
+  <div id="errorBanner" class="error-banner" hidden>
+    <div class="inner">
+      <span id="errorText">天气数据暂时无法获取，已切换为天文时间估算。</span>
+      <button id="retryBtn" type="button">重试</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
